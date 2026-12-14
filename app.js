@@ -7,7 +7,7 @@
 import { QUESTIONS, buildCalendar, toIcs, googleCalendarUrl } from "./engine.js";
 import {
   TEXT, QUESTION_META, visibleQuestions, optionsFor, sanitizeAnswers, readiness,
-  showUnknownTaxTypeNotice, formatDate, dueLabel, shiftText, displayNotes, buildView, inAppEscape,
+  showUnknownTaxTypeNotice, formatDate, dueLabel, shiftText, openCarryText, displayNotes, buildView, inAppEscape,
   riskNote, groupSummaryText, inAppTexts, inAppCopyUrl,
 } from "./ui-logic.js";
 
@@ -56,8 +56,8 @@ function radioGroup(name, legendText, help, where, options) {
 
 function buildQuestions() {
   const list = $("questionList");
-  list.append(radioGroup("entity", "사업자 형태가 어떻게 되나요?", "개인사업자인지 법인사업자인지의 구분입니다.",
-    "어디서 확인하나요? 사업자등록증에서 법인으로 등록되어 있으면 법인, 대표자 개인 명의면 개인입니다. 헷갈리면 세무서에 확인하세요.",
+  list.append(radioGroup("entity", "사업자 형태가 어떻게 되나요?", null,
+    "사업자등록증에 법인으로 되어 있으면 법인, 개인 이름(성명)이면 개인입니다.",
     [{ value: "individual", label: "개인사업자" }, { value: "corporate", label: "법인사업자" }]));
   for (const key of Object.keys(QUESTIONS)) {
     const m = QUESTION_META[key];
@@ -118,6 +118,8 @@ function eventRow(entry, today, cls, withTitle = true) {
   row.append(el("div", { class: "title", text: ev.title }));
   const st = shiftText(ev);
   if (st) row.append(el("div", { class: "shift", text: st }));
+  const oc = openCarryText(ev);
+  if (oc) row.append(el("div", { class: "shift", text: oc }));
   const nb = noteBlock(ev);
   if (nb) row.append(nb);
   const g = el("a", { class: "gcal", href: googleCalendarUrl(ev), target: "_blank", rel: "noopener", text: "구글 캘린더에 추가" });
@@ -303,7 +305,6 @@ async function main() {
     showError(TEXT.loadError + " (" + e.message + ")");
     return;
   }
-  $("carryOver").textContent = state.rules.carryOverNote ?? "";
   const sn = state.rules.scopeNotice; // 첫 화면부터 항상 보인다(답과 무관)
   if (sn) {
     const sb = $("scopeBox");

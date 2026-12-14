@@ -59,21 +59,35 @@ export function isRestDay(iso, holidays) {
 }
 
 // 국세기본법 5조: 토·일·공휴일·대체공휴일·노동절이면 그 다음날. 다음날도 쉬는 날이면 반복.
-// 연도 경계 방침: 후보 날짜가 공휴일 데이터의 연도를 벗어나면(예: 12/31 이 쉬는 날이라 다음 해로 넘어감)
-// 그 해 공휴일을 모르므로 조용히 계산하지 않고 예외를 던진다.
-export function toDeadline(statutoryDate, holidays) {
+// 연도 경계 방침: 이월하다 공휴일 데이터의 연도를 벗어나면(예: 12/31 이 쉬는 날이라 다음 해로 넘어감)
+// 그 해 공휴일을 모르므로 날짜를 지어내지 않는다.
+// carryOver 는 그 경우 { deadline: 법정 기한(이른 쪽), crossedTo: 넘어간 날짜 } 로 알리고, toDeadline 은 예외를 던진다.
+// 법정 날짜 자체가 데이터 연도 밖이거나 이월이 끝나지 않는 경우는 둘 다 예외(깨진 입력은 드러나야 한다).
+function carryOver(statutoryDate, holidays) {
   const { set, year } = holidayInfo(holidays);
   let d = statutoryDate;
   for (let i = 0; i < MAX_CARRY; i++) {
     if (year !== null && Number(d.slice(0, 4)) !== year) {
+      if (i > 0) return { deadline: statutoryDate, crossedTo: d };
       throw new Error("공휴일 데이터(" + year + ")가 없는 연도로 넘어가 판정할 수 없음: " + statutoryDate + " -> " + d);
     }
     const wd = weekday(d);
-    if (wd !== 0 && wd !== 6 && !set.has(d)) return d;
+    if (wd !== 0 && wd !== 6 && !set.has(d)) return { deadline: d, crossedTo: null };
     d = addDays(d, 1);
   }
   throw new Error("이월 계산이 끝나지 않음: " + statutoryDate);
 }
+
+export function toDeadline(statutoryDate, holidays) {
+  const r = carryOver(statutoryDate, holidays);
+  if (r.crossedTo !== null) {
+    throw new Error("공휴일 데이터(" + holidayInfo(holidays).year + ")가 없는 연도로 넘어가 판정할 수 없음: " + statutoryDate + " -> " + r.crossedTo);
+  }
+  return r.deadline;
+}
+
+// 다음 해로 넘어가는 회차에 붙는 안내(.ics·구글 캘린더 설명에도 그대로 들어감).
+export const OPEN_CARRY_NOTE = "다음 해 공휴일 확인 전이라 실제 기한은 이보다 늦을 수 있습니다.";
 
 // 질문 키와 허용값의 유일한 정의. normalizeAnswers 와 규칙 파일 검증(validateRules)이 함께 쓴다.
 const YNU = ["yes", "no", "unknown"];
@@ -189,8 +203,9 @@ export function deadlinesFor(answers, rulesFile, holidays) {
     for (const n of rule.noteIf ?? []) if (matches(n.if, a)) notes.push(n.text);
     for (const occ of occurrences(rule, year)) {
       const statutoryDate = year + "-" + occ.md;
-      const deadline = toDeadline(statutoryDate, holidays);
-      const shifted = deadline !== statutoryDate;
+      const { deadline, crossedTo } = carryOver(statutoryDate, holidays);
+      const openCarry = crossedTo !== null; // 다음 해로 넘어감: 기한은 법정 기한(이른 쪽)으로 두고 안내를 붙인다
+      const shifted = !openCarry && deadline !== statutoryDate;
       events.push({
         ruleId: rule.id,
         title: rule.name + (occ.label ? " - " + occ.label : ""),
@@ -198,7 +213,10 @@ export function deadlinesFor(answers, rulesFile, holidays) {
         statutoryDate,
         deadline,
         shifted,
-        notes: shifted
+        ...(openCarry ? { openCarry: true } : {}),
+        notes: openCarry
+          ? [...notes, OPEN_CARRY_NOTE]
+          : shifted
           ? [...notes, "법정 기한 " + statutoryDate + "이(가) 쉬는 날이라 " + deadline + "로 넘어갑니다."]
           : notes,
         status: rule.status,
@@ -216,7 +234,7 @@ export function deadlinesFor(answers, rulesFile, holidays) {
 export function buildCalendar(answers, rulesFile, holidays) {
   const events = deadlinesFor(answers, rulesFile, holidays);
   if (!rulesFile.scopeNotice) throw new Error("규칙 파일에 scopeNotice(범위 고지)가 없음");
-  return { events, scopeNotice: rulesFile.scopeNotice, carryOverNote: rulesFile.carryOverNote };
+  return { events, scopeNotice: rulesFile.scopeNotice };
 }
 
 // 한국 표준시(UTC+9, 서머타임 없음) 기준 오늘 날짜 'YYYY-MM-DD'. 실행 환경의 시간대와 무관.
