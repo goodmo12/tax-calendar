@@ -7,7 +7,7 @@
 import { QUESTIONS, buildCalendar, toIcs, googleCalendarUrl } from "./engine.js";
 import {
   TEXT, QUESTION_META, visibleQuestions, optionsFor, sanitizeAnswers, readiness,
-  showUnknownTaxTypeNotice, formatDate, dueLabel, shiftText, openCarryText, displayNotes, buildView, inAppEscape,
+  showUnknownTaxTypeNotice, showIndividualPanels, formatDate, dueLabel, shiftText, openCarryText, displayNotes, buildView, inAppEscape,
   riskNote, groupSummaryText, inAppTexts, inAppCopyUrl,
 } from "./ui-logic.js";
 
@@ -106,7 +106,7 @@ function noteBlock(ev) {
 
 function stateBadge(entry, today) {
   if (entry.state === "past") return el("span", { class: "badge", text: "지남" });
-  if (entry.isNext) return el("span", { class: "badge next", text: "다음 기한 · " + dueLabel(today, entry.event.deadline) });
+  if (entry.isNext) return el("span", { class: "badge next", text: "다음 기한 | " + dueLabel(today, entry.event.deadline) });
   return null;
 }
 
@@ -195,7 +195,7 @@ function render() {
 
   const list = $("calendarList");
   list.replaceChildren();
-  if (!view.items.length) list.append(el("p", { text: "해당하는 일정이 없습니다. 아래 「이 달력에 없는 일정」을 확인하세요." }));
+  if (!view.items.length) list.append(el("p", { text: "해당하는 일정이 없습니다. 아래 '이 달력에 없는 일정'을 확인하세요." }));
   for (const it of view.items) list.append(it.type === "group" ? groupRow(it, view.today) : eventRow(it, view.today, "item"));
 
   const near = $("inAppNear");
@@ -263,6 +263,10 @@ async function copyUrl() {
 function update() {
   state.answers = sanitizeAnswers(state.answers);
   syncQuestions();
+  const individual = showIndividualPanels(state.entity); // 법인이면 개인용 안내를 숨김(개인정보 줄은 남김)
+  $("scopeBox").hidden = !individual || !state.rules?.scopeNotice;
+  $("disclaimerTitle").hidden = !individual;
+  $("disclaimerList").hidden = !individual;
   if (state.rules) render();
 }
 
@@ -305,7 +309,7 @@ async function main() {
     showError(TEXT.loadError + " (" + e.message + ")");
     return;
   }
-  const sn = state.rules.scopeNotice; // 첫 화면부터 항상 보인다(답과 무관)
+  const sn = state.rules.scopeNotice; // 첫 화면부터 보인다(법인을 고르면 update 가 숨긴다)
   if (sn) {
     const sb = $("scopeBox");
     const ul = el("ul", { class: "plain" });
