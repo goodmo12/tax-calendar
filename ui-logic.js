@@ -19,7 +19,7 @@ export const TEXT = {
   copyFail: "자동으로 복사하지 못했습니다. 아래 주소를 길게 눌러 복사해 주세요.",
   googleAlarmNote: "구글 캘린더 링크는 내 캘린더의 기본 알림을 따릅니다.",
   icsAlarmNote: ".ics 파일에는 일정마다 1주 전과 전날 오전 9시 알림 2개가 들어 있습니다.",
-  reDownloadNote: "답을 바꿔 다시 받으면 이전 일정이 남을 수 있으니 직접 지워 주세요.",
+  reDownloadNote: "나중에 직원을 뽑거나 답이 달라지면 다시 골라 새로 받으세요. 이전 일정은 남을 수 있으니 직접 지워 주세요.",
   unknownTaxTypeNotice: "과세유형을 모르면 일반, 간이, 면세 일정이 모두 나옵니다. 사업자등록증에서 확인하세요.",
   corporateNotice: "법인사업자 일정은 이 달력에 없습니다. 국세청 안내나 세무 전문가에게 확인하세요.",
   privacy: "답은 저장하거나 전송하지 않습니다. 방문과 버튼 사용 횟수만 익명으로 셉니다(쿠키 없음). 자세히: https://secondbranch.kr/privacy-web.html",
